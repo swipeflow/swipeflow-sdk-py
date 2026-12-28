@@ -5,6 +5,7 @@ OpenAPI spec by ``scripts/generate.py``; nothing endpoint-specific belongs in th
 """
 
 import os
+from collections.abc import Callable
 from typing import Any
 
 import httpx
@@ -45,6 +46,21 @@ async def _araise_for_status(response: httpx.Response) -> None:
         raise SwipeFlowError(response)
 
 
+def _refuse_dot_segments(send: Callable[..., Any]) -> Callable[..., Any]:
+    """Refuse ``.`` and ``..`` as ids.
+
+    httpx collapses them, so deleting the item ``..`` would send ``DELETE /v1/projects/<id>`` and delete the project.
+    """
+
+    def request(*args: Any, **kwargs: Any) -> Any:
+        url = kwargs["url"] if "url" in kwargs else args[1]
+        if {".", ".."} & set(str(url).split("?")[0].split("/")):
+            raise ValueError(f"Invalid path parameter in {url}")
+        return send(*args, **kwargs)
+
+    return request
+
+
 class SwipeFlowClient(AuthenticatedClient):
     """Generated ``AuthenticatedClient`` configured for SwipeFlow.
 
@@ -76,6 +92,7 @@ class SwipeFlowClient(AuthenticatedClient):
         client = super().get_httpx_client()
         if created:
             client.event_hooks["response"].append(_raise_for_status)
+            client.request = _refuse_dot_segments(client.request)  # type: ignore[method-assign]
         return client
 
     def get_async_httpx_client(self) -> httpx.AsyncClient:
@@ -83,4 +100,5 @@ class SwipeFlowClient(AuthenticatedClient):
         client = super().get_async_httpx_client()
         if created:
             client.event_hooks["response"].append(_araise_for_status)
+            client.request = _refuse_dot_segments(client.request)  # type: ignore[method-assign]
         return client
