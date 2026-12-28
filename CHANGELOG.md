@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- `.` and `..` are refused as ids. httpx collapses them, so deleting the item `..` sent the request that deletes its project.
+
 ## [1.1.6] - 2026-09-21
 
 ### Added
